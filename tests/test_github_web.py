@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from prunejuice.testing.plugins import catalog_text
+from prunejuice.testing.plugins import FakeEP, catalog_text, install, plugin
 
 FRAGMENT = "/projects/pa/pulls/panels/github/"
 PAGE = "/projects/pa/pulls/"
@@ -264,7 +264,7 @@ def test_post_is_refused(env):
 
 def test_every_tab_a_project_frame_shows_is_reachable(tmp_path, monkeypatch, fake_gh, repo_with_origin):
     """The Journal and Pull requests frames link only to tabs that exist for that project: github only
-    (pa), paper only (pb), neither (pc)."""
+    (pa), a fake plugin that declares the journal slot only (pb), neither (pc)."""
     for n in ("pa", "pb", "pc"):
         repo_with_origin(name=n)
     extra = (
@@ -275,15 +275,15 @@ def test_every_tab_a_project_frame_shows_is_reachable(tmp_path, monkeypatch, fak
     cat = tmp_path / "catalog.toml"
     cat.write_text(
         catalog_text(
-            str(tmp_path / "homes"), str(tmp_path / "repos"), a_plugins='["github"]', b_plugins='["paper"]',
+            str(tmp_path / "homes"), str(tmp_path / "repos"), a_plugins='["github"]', b_plugins='["jr"]',
             extra=extra,
         )
     )  # fmt: skip
     monkeypatch.setenv("PRJ_CATALOG", str(cat))
-    monkeypatch.setenv("PRJ_LOAD_PLUGINS", "github,paper")
-    from prunejuice import plugins
+    import prunejuice_github.plugin as github_plugin
 
-    plugins.reset()
+    journal = plugin(web_slots=lambda: {"journal"}, web_panels=lambda ctx, page, view: [])
+    install(monkeypatch, FakeEP("github", github_plugin), FakeEP("jr", journal), load="github,jr")
 
     def tabs(url):
         status, body, _ = get(url)
